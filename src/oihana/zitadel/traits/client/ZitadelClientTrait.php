@@ -286,8 +286,10 @@ trait ZitadelClientTrait
      * @param string                 $path    Resolved endpoint path.
      * @param array|object|null      $body    Optional JSON body.
      * @param int|null               $timeout Optional per-call timeout in seconds, overrides {@see DEFAULT_TIMEOUT_SECONDS}.
+     * @param array<string,string>   $headers Optional headers, sent after the authorization and the content type ;
+     *                                        a Connect call passes its protocol version here.
      */
-    protected function requestRaw( string $method , string $path , array|object|null $body = null , ?int $timeout = null ) :array
+    protected function requestRaw( string $method , string $path , array|object|null $body = null , ?int $timeout = null , array $headers = [] ) :array
     {
         $token = $this->getAccessToken() ;
 
@@ -306,7 +308,8 @@ trait ZitadelClientTrait
                 GuzzleOption::HEADERS =>
                 [
                     HttpHeader::AUTHORIZATION => AuthScheme::prefix( AuthScheme::BEARER ) . $token ,
-                    HttpHeader::CONTENT_TYPE  => FileMimeType::JSON
+                    HttpHeader::CONTENT_TYPE  => FileMimeType::JSON ,
+                    ...$headers ,
                 ]
             ] ;
 

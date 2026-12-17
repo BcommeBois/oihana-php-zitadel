@@ -2,6 +2,7 @@
 
 namespace oihana\zitadel\schema\constants;
 
+use oihana\zitadel\schema\constants\traits\AdministratorTrait;
 use oihana\zitadel\schema\constants\traits\QueryTrait;
 use oihana\zitadel\schema\constants\traits\RoleTrait;
 use oihana\zitadel\schema\constants\traits\UserTrait;
@@ -11,7 +12,8 @@ use oihana\zitadel\schema\constants\traits\UserTrait;
  */
 class Zitadel
 {
-    use QueryTrait ,
+    use AdministratorTrait ,
+        QueryTrait ,
         RoleTrait  ,
         UserTrait  ;
 }

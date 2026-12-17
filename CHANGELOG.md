@@ -21,6 +21,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `ZitadelClientTrait::LIST_PAGE_LIMIT` (100), the results asked per page when a list is read page
   after page, and the two protected helpers that read the `_search` endpoints : `requestPage()` (one
   page) and `requestAllPages()` (every page, until a short one).
+- `ZitadelClientAdministratorTrait::countAdministratorRoles( $userId )`, used by `ZitadelClient` : the
+  number of administrator roles of a user (instance, organization, project, project grant), read
+  from the `totalResult` of the v2 `ListAdministrators` call. Zitadel lists only the roles the service
+  account may read, but counts them all : the count tells whether a user administers something,
+  whatever the service account sees. A refused call, or an answer that cannot be read, throws a
+  `ZitadelRequestException` ; an answer without `totalResult` and without any administrator counts
+  zero, as the JSON mapping of protobuf leaves a zero out. With it : `ZitadelEndpoint::ADMINISTRATORS`,
+  `ZitadelConnect` (the Connect protocol version header the call asks for) and the `Zitadel`
+  constants of its body (`FILTERS`, `IN_USER_IDS_FILTER`, `IDS`, `PAGINATION`, `TOTAL_RESULT`,
+  `ADMINISTRATORS`).
+- `ZitadelClientTrait::requestRaw()`: new optional `array $headers` parameter, sent after the
+  authorization and the content type.
 
 ### Changed
 

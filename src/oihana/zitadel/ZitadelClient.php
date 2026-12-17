@@ -2,6 +2,7 @@
 
 namespace oihana\zitadel;
 
+use oihana\zitadel\traits\client\ZitadelClientAdministratorTrait;
 use oihana\zitadel\traits\client\ZitadelClientApplicationTrait;
 use oihana\zitadel\traits\client\ZitadelClientPasswordTrait;
 use oihana\zitadel\traits\client\ZitadelClientRoleTrait;
@@ -21,7 +22,8 @@ use oihana\zitadel\traits\client\ZitadelClientUserTrait;
  */
 class ZitadelClient
 {
-    use ZitadelClientApplicationTrait ,
+    use ZitadelClientAdministratorTrait ,
+        ZitadelClientApplicationTrait ,
         ZitadelClientUserTrait ,
         ZitadelClientPasswordTrait ,
         ZitadelClientRoleTrait ,

@@ -107,9 +107,9 @@ class ZitadelClientTraitTest extends TestCase
                 return $this->requestPage( $method , $path , $limit , $offset ) ;
             }
 
-            public function exposeRequestRaw( string $method , string $path , array|object|null $body = null , ?int $timeout = null ) :array
+            public function exposeRequestRaw( string $method , string $path , array|object|null $body = null , ?int $timeout = null , array $headers = [] ) :array
             {
-                return $this->requestRaw( $method , $path , $body , $timeout ) ;
+                return $this->requestRaw( $method , $path , $body , $timeout , $headers ) ;
             }
         } ;
 
@@ -278,6 +278,18 @@ class ZitadelClientTraitTest extends TestCase
         $this->assertSame( 'Bearer tok-abc' , $request->getHeaderLine( 'Authorization' ) ) ;
         $this->assertStringContainsString( 'application/json' , $request->getHeaderLine( 'Content-Type' ) ) ;
         $this->assertSame( [ 'a' => 1 ] , json_decode( (string) $request->getBody() , true ) ) ;
+    }
+
+    public function testRequestRawSendsTheExtraHeadersAfterItsOwn() :void
+    {
+        $client = $this->harness( [ $this->tokenResponse() , new Response( 200 , [] , '{}' ) ] ) ;
+
+        $client->exposeRequestRaw( 'POST' , '/v2/x' , [ 'a' => 1 ] , null , [ 'Connect-Protocol-Version' => '1' ] ) ;
+
+        $request = $this->history[ 1 ][ 'request' ] ;
+        $this->assertSame( '1' , $request->getHeaderLine( 'Connect-Protocol-Version' ) ) ;
+        $this->assertSame( 'Bearer tok-abc' , $request->getHeaderLine( 'Authorization' ) ) ;
+        $this->assertStringContainsString( 'application/json' , $request->getHeaderLine( 'Content-Type' ) ) ;
     }
 
     public function testRequestRawOmitsJsonBodyWhenNoBodyProvided() :void

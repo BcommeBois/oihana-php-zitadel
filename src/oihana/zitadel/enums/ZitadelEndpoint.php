@@ -112,6 +112,20 @@ class ZitadelEndpoint
      */
     public const string MY_ORG = '/management/v1/orgs/me' ;
 
+    // ------- Administrators (Zitadel v2 internal permission service)
+
+    /**
+     * Lists the administrator roles of the instance, of the
+     * organizations, of the projects and of the project grants.
+     *
+     * A Connect unary call, without a REST path : it asks for the
+     * {@see ZitadelConnect::PROTOCOL_VERSION_HEADER} header. Replaces the
+     * deprecated v1 `ListUserMemberships`.
+     *
+     * @see https://zitadel.com/docs/reference/api/internal_permission/zitadel.internal_permission.v2.InternalPermissionService.ListAdministrators
+     */
+    public const string ADMINISTRATORS = '/zitadel.internal_permission.v2.InternalPermissionService/ListAdministrators' ;
+
     // ------- Applications
 
     public const string APPS_API              = '/management/v1/projects/{projectId}/apps/api' ;
