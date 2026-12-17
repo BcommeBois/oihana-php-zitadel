@@ -6,6 +6,7 @@ use oihana\enums\http\HttpMethod;
 use oihana\zitadel\schema\constants\Zitadel;
 
 use oihana\zitadel\enums\ZitadelEndpoint;
+use oihana\zitadel\enums\ZitadelEndpointPlaceholder;
 use oihana\zitadel\exceptions\ZitadelRequestException;
 
 /**
@@ -41,9 +42,14 @@ trait ZitadelClientRoleTrait
     use ZitadelClientTrait ;
 
     /**
+     * The group a role is created or updated in when none is given.
+     */
+    public const string DEFAULT_ROLE_GROUP = 'app' ;
+
+    /**
      * Creates a role in the project.
      */
-    public function createRole( string $key , string $displayName , string $group = 'app' ) :?object
+    public function createRole( string $key , string $displayName , string $group = self::DEFAULT_ROLE_GROUP ) :?object
     {
         return $this->request
         (
@@ -77,7 +83,7 @@ trait ZitadelClientRoleTrait
         return $this->request
         (
             HttpMethod::POST ,
-            $this->resolveEndpoint( ZitadelEndpoint::USER_GRANTS , [ 'userId' => $userId ] ) ,
+            $this->resolveEndpoint( ZitadelEndpoint::USER_GRANTS , [ ZitadelEndpointPlaceholder::USER_ID => $userId ] ) ,
             [
                 Zitadel::PROJECT_ID => $this->projectId ,
                 Zitadel::ROLE_KEYS  => $roleKeys ,
@@ -115,9 +121,9 @@ trait ZitadelClientRoleTrait
      *
      * @param string $key         The Zitadel role key (stable, equals the original API name).
      * @param string $displayName The new display name to store in Zitadel.
-     * @param string $group       The role group (default: 'app').
+     * @param string $group       The role group (default: {@see self::DEFAULT_ROLE_GROUP}).
      */
-    public function updateRole( string $key , string $displayName , string $group = 'app' ) :?object
+    public function updateRole( string $key , string $displayName , string $group = self::DEFAULT_ROLE_GROUP ) :?object
     {
         return $this->request
         (

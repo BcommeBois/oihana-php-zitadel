@@ -36,6 +36,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- No magic string left in the client calls : the HTTP verbs, the keys of `requestRaw()`'s output, the keys of the
+  endpoint placeholders, of the request bodies and of the objects the client returns now go through `HttpMethod`,
+  `ZitadelOutput`, `ZitadelEndpointPlaceholder` and the `Zitadel` constants. New : the `Zitadel` traits
+  `ApplicationTrait`, `MachineTrait`, `PasswordTrait`, `ResourceTrait` and `TargetTrait` ; the endpoints of the
+  actions (`ZitadelEndpoint::TARGETS`, `TARGET_BY_ID`, `TARGETS_SEARCH`, `EXECUTIONS`) with the `TARGET_ID`
+  placeholder, the target by id now resolved through `resolveEndpoint()` ; `ZitadelClientTargetTrait::PAYLOAD_TYPE_JSON`
+  and `TIMEOUT_FORMAT` ; `ZitadelClientRoleTrait::DEFAULT_ROLE_GROUP`. Every value is unchanged : the requests and the
+  results are the same.
 - **Breaking —** `listUsers()`, `listRoles()` and `searchApplications()` throw a
   `ZitadelRequestException` when Zitadel refuses the request, where they returned `[]`. A refused
   listing read as an empty one let a caller comparing it with its own records take every record for

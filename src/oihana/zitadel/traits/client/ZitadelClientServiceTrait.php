@@ -2,7 +2,12 @@
 
 namespace oihana\zitadel\traits\client;
 
+use oihana\enums\http\HttpMethod;
+
 use oihana\zitadel\enums\ZitadelEndpoint;
+use oihana\zitadel\enums\ZitadelEndpointPlaceholder;
+use oihana\zitadel\enums\ZitadelOutput;
+use oihana\zitadel\schema\constants\Zitadel;
 
 /**
  * Zitadel Management API methods for Service Accounts (Machine
@@ -100,31 +105,31 @@ trait ZitadelClientServiceTrait
 
         $machine =
         [
-            'name'            => $name ,
-            'accessTokenType' => self::ACCESS_TOKEN_TYPE_JWT ,
+            Zitadel::NAME              => $name ,
+            Zitadel::ACCESS_TOKEN_TYPE => self::ACCESS_TOKEN_TYPE_JWT ,
         ] ;
 
         if( $description !== '' )
         {
-            $machine[ 'description' ] = $description ;
+            $machine[ Zitadel::DESCRIPTION ] = $description ;
         }
 
         $body =
         [
-            'organizationId' => $orgId ,
-            'username'       => $userName ,
-            'machine'        => $machine ,
+            Zitadel::ORGANIZATION_ID => $orgId ,
+            Zitadel::USERNAME        => $userName ,
+            Zitadel::MACHINE         => $machine ,
         ] ;
 
-        $raw = $this->requestRaw( 'POST' , ZitadelEndpoint::USERS_NEW_V2 , $body ) ;
+        $raw = $this->requestRaw( HttpMethod::POST , ZitadelEndpoint::USERS_NEW_V2 , $body ) ;
 
-        if( !$raw[ 'success' ] )
+        if( !$raw[ ZitadelOutput::SUCCESS ] )
         {
             $this->captureServiceError( $raw ) ;
             return null ;
         }
 
-        $result = $raw[ 'body' ] ;
+        $result = $raw[ ZitadelOutput::BODY ] ;
 
         // V2 CreateUser returns `{ id, creationDate, ... }` — note
         // the `id` key (not `userId` like the deprecated V1 endpoint).
@@ -135,7 +140,7 @@ trait ZitadelClientServiceTrait
             return null ;
         }
 
-        return (object) [ 'userId' => (string) $result->id ] ;
+        return (object) [ Zitadel::USER_ID => (string) $result->id ] ;
     }
 
     /**
@@ -178,15 +183,15 @@ trait ZitadelClientServiceTrait
             return $this->orgId ;
         }
 
-        $raw = $this->requestRaw( 'GET' , ZitadelEndpoint::MY_ORG ) ;
+        $raw = $this->requestRaw( HttpMethod::GET , ZitadelEndpoint::MY_ORG ) ;
 
-        if( !$raw[ 'success' ] )
+        if( !$raw[ ZitadelOutput::SUCCESS ] )
         {
             $this->captureServiceError( $raw ) ;
             return null ;
         }
 
-        $result = $raw[ 'body' ] ;
+        $result = $raw[ ZitadelOutput::BODY ] ;
         $orgId  = is_object( $result?->org ?? null ) && is_string( $result->org->id ?? null )
             ? (string) $result->org->id
             : null ;
@@ -226,25 +231,25 @@ trait ZitadelClientServiceTrait
         $endpoint = $this->resolveEndpoint
         (
             ZitadelEndpoint::USER_KEYS ,
-            [ 'userId' => $userId ]
+            [ ZitadelEndpointPlaceholder::USER_ID => $userId ]
         ) ;
 
-        $body = [ 'type' => self::KEY_TYPE_JSON ] ;
+        $body = [ Zitadel::TYPE => self::KEY_TYPE_JSON ] ;
 
         if( is_string( $expirationDate ) && $expirationDate !== '' )
         {
-            $body[ 'expirationDate' ] = $expirationDate ;
+            $body[ Zitadel::EXPIRATION_DATE ] = $expirationDate ;
         }
 
-        $raw = $this->requestRaw( 'POST' , $endpoint , $body ) ;
+        $raw = $this->requestRaw( HttpMethod::POST , $endpoint , $body ) ;
 
-        if( !$raw[ 'success' ] )
+        if( !$raw[ ZitadelOutput::SUCCESS ] )
         {
             $this->captureServiceError( $raw ) ;
             return null ;
         }
 
-        $result = $raw[ 'body' ] ;
+        $result = $raw[ ZitadelOutput::BODY ] ;
 
         if( !$result || empty( $result->keyId ) || empty( $result->keyDetails ) )
         {
@@ -263,8 +268,8 @@ trait ZitadelClientServiceTrait
 
         return (object)
         [
-            'keyId'   => (string) $result->keyId ,
-            'keyfile' => $keyfile ,
+            Zitadel::KEY_ID  => (string) $result->keyId ,
+            Zitadel::KEYFILE => $keyfile ,
         ] ;
     }
 
@@ -281,12 +286,12 @@ trait ZitadelClientServiceTrait
         $endpoint = $this->resolveEndpoint
         (
             ZitadelEndpoint::USER_BY_ID ,
-            [ 'userId' => $userId ]
+            [ ZitadelEndpointPlaceholder::USER_ID => $userId ]
         ) ;
 
-        $raw = $this->requestRaw( 'DELETE' , $endpoint ) ;
+        $raw = $this->requestRaw( HttpMethod::DELETE , $endpoint ) ;
 
-        if( !$raw[ 'success' ] )
+        if( !$raw[ ZitadelOutput::SUCCESS ] )
         {
             $this->captureServiceError( $raw ) ;
             return false ;
@@ -317,14 +322,14 @@ trait ZitadelClientServiceTrait
         (
             ZitadelEndpoint::USER_KEY_BY_ID ,
             [
-                'userId' => $userId ,
-                'keyId'  => $keyId  ,
+                ZitadelEndpointPlaceholder::USER_ID => $userId ,
+                ZitadelEndpointPlaceholder::KEY_ID  => $keyId  ,
             ]
         ) ;
 
-        $raw = $this->requestRaw( 'DELETE' , $endpoint ) ;
+        $raw = $this->requestRaw( HttpMethod::DELETE , $endpoint ) ;
 
-        if( !$raw[ 'success' ] )
+        if( !$raw[ ZitadelOutput::SUCCESS ] )
         {
             $this->captureServiceError( $raw ) ;
             return false ;
@@ -359,29 +364,29 @@ trait ZitadelClientServiceTrait
         $endpoint = $this->resolveEndpoint
         (
             ZitadelEndpoint::USER_GRANTS ,
-            [ 'userId' => $userId ]
+            [ ZitadelEndpointPlaceholder::USER_ID => $userId ]
         ) ;
 
-        $raw = $this->requestRaw( 'POST' , $endpoint ,
+        $raw = $this->requestRaw( HttpMethod::POST , $endpoint ,
         [
-            'projectId' => $projectId ?? $this->projectId ,
-            'roleKeys'  => $roleKeys ,
+            Zitadel::PROJECT_ID => $projectId ?? $this->projectId ,
+            Zitadel::ROLE_KEYS  => $roleKeys ,
         ]) ;
 
-        if( !$raw[ 'success' ] )
+        if( !$raw[ ZitadelOutput::SUCCESS ] )
         {
             $this->captureServiceError( $raw ) ;
             return null ;
         }
 
-        $result = $raw[ 'body' ] ;
+        $result = $raw[ ZitadelOutput::BODY ] ;
 
         if( !$result || empty( $result->userGrantId ) )
         {
             return null ;
         }
 
-        return (object) [ 'userGrantId' => (string) $result->userGrantId ] ;
+        return (object) [ Zitadel::USER_GRANT_ID => (string) $result->userGrantId ] ;
     }
 
     /**
@@ -393,7 +398,7 @@ trait ZitadelClientServiceTrait
      */
     private function captureServiceError( array $raw ) :void
     {
-        $this->lastServiceErrorStatus = is_int( $raw[ 'status' ] ?? null ) ? $raw[ 'status' ] : 0 ;
-        $this->lastServiceErrorBody   = is_string( $raw[ 'rawBody' ] ?? null ) ? $raw[ 'rawBody' ] : null ;
+        $this->lastServiceErrorStatus = is_int( $raw[ ZitadelOutput::STATUS ] ?? null ) ? $raw[ ZitadelOutput::STATUS ] : 0 ;
+        $this->lastServiceErrorBody   = is_string( $raw[ ZitadelOutput::RAW_BODY ] ?? null ) ? $raw[ ZitadelOutput::RAW_BODY ] : null ;
     }
 }

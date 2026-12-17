@@ -4,6 +4,8 @@ namespace oihana\zitadel\traits\client;
 
 use oihana\enums\http\HttpMethod;
 use oihana\zitadel\enums\ZitadelEndpoint;
+use oihana\zitadel\enums\ZitadelEndpointPlaceholder;
+use oihana\zitadel\schema\constants\Zitadel;
 
 /**
  * Client for the Zitadel v2 User API — password management.
@@ -52,8 +54,8 @@ trait ZitadelClientPasswordTrait
         $response = $this->request
         (
             HttpMethod::POST ,
-            $this->resolveEndpoint( ZitadelEndpoint::USER_PASSWORD_RESET , [ 'userId' => $userId ] ) ,
-            [ 'returnCode' => (object) [] ]
+            $this->resolveEndpoint( ZitadelEndpoint::USER_PASSWORD_RESET , [ ZitadelEndpointPlaceholder::USER_ID => $userId ] ) ,
+            [ Zitadel::RETURN_CODE => (object) [] ]
         ) ;
 
         return $response->verificationCode ?? null ;
@@ -77,13 +79,13 @@ trait ZitadelClientPasswordTrait
      */
     public function sendPasswordResetLink( string $userId , ?string $urlTemplate = null ) :bool
     {
-        $sendLink = (object) ( $urlTemplate !== null ? [ 'urlTemplate' => $urlTemplate ] : [] ) ;
+        $sendLink = (object) ( $urlTemplate !== null ? [ Zitadel::URL_TEMPLATE => $urlTemplate ] : [] ) ;
 
         $response = $this->request
         (
             HttpMethod::POST ,
-            $this->resolveEndpoint( ZitadelEndpoint::USER_PASSWORD_RESET , [ 'userId' => $userId ] ) ,
-            [ 'sendLink' => $sendLink ]
+            $this->resolveEndpoint( ZitadelEndpoint::USER_PASSWORD_RESET , [ ZitadelEndpointPlaceholder::USER_ID => $userId ] ) ,
+            [ Zitadel::SEND_LINK => $sendLink ]
         ) ;
 
         return $response !== null ;
@@ -123,10 +125,10 @@ trait ZitadelClientPasswordTrait
         return $this->requestRaw
         (
             HttpMethod::POST ,
-            $this->resolveEndpoint( ZitadelEndpoint::USER_PASSWORD , [ 'userId' => $userId ] ) ,
+            $this->resolveEndpoint( ZitadelEndpoint::USER_PASSWORD , [ ZitadelEndpointPlaceholder::USER_ID => $userId ] ) ,
             [
-                'newPassword'     => [ 'password' => $newPassword ] ,
-                'currentPassword' => $currentPassword ,
+                Zitadel::NEW_PASSWORD     => [ Zitadel::PASSWORD => $newPassword ] ,
+                Zitadel::CURRENT_PASSWORD => $currentPassword ,
             ]
         ) ;
     }
@@ -166,10 +168,10 @@ trait ZitadelClientPasswordTrait
         return $this->requestRaw
         (
             HttpMethod::POST ,
-            $this->resolveEndpoint( ZitadelEndpoint::USER_PASSWORD , [ 'userId' => $userId ] ) ,
+            $this->resolveEndpoint( ZitadelEndpoint::USER_PASSWORD , [ ZitadelEndpointPlaceholder::USER_ID => $userId ] ) ,
             [
-                'newPassword'      => [ 'password' => $password ] ,
-                'verificationCode' => $verificationCode ,
+                Zitadel::NEW_PASSWORD      => [ Zitadel::PASSWORD => $password ] ,
+                Zitadel::VERIFICATION_CODE => $verificationCode ,
             ]
         ) ;
     }

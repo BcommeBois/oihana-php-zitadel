@@ -5,7 +5,9 @@ namespace oihana\zitadel\traits\client;
 use oihana\enums\http\HttpMethod;
 
 use oihana\zitadel\enums\ZitadelEndpoint;
+use oihana\zitadel\enums\ZitadelEndpointPlaceholder;
 use oihana\zitadel\exceptions\ZitadelRequestException;
+use oihana\zitadel\schema\constants\Zitadel;
 
 /**
  * Zitadel Management API methods for project-side applications.
@@ -53,10 +55,10 @@ trait ZitadelClientApplicationTrait
         $endpoint = $this->resolveEndpoint
         (
             ZitadelEndpoint::PROJECT_BY_ID ,
-            [ 'projectId' => $this->projectId ]
+            [ ZitadelEndpointPlaceholder::PROJECT_ID => $this->projectId ]
         ) ;
 
-        $result = $this->request( 'GET' , $endpoint ) ;
+        $result = $this->request( HttpMethod::GET , $endpoint ) ;
 
         if( !$result || empty( $result->project->name ) )
         {
@@ -80,10 +82,10 @@ trait ZitadelClientApplicationTrait
         $endpoint = $this->resolveEndpoint
         (
             ZitadelEndpoint::APP_BY_ID ,
-            [ 'projectId' => $this->projectId , 'appId' => $appId ]
+            [ ZitadelEndpointPlaceholder::PROJECT_ID => $this->projectId , ZitadelEndpointPlaceholder::APP_ID => $appId ]
         ) ;
 
-        return $this->request( 'DELETE' , $endpoint ) !== null ;
+        return $this->request( HttpMethod::DELETE , $endpoint ) !== null ;
     }
 
     /**
@@ -119,11 +121,11 @@ trait ZitadelClientApplicationTrait
             {
                 return (object)
                 [
-                    'appId'       => $app->id   ?? null ,
-                    'clientId'    => $clientId ,
-                    'name'        => $app->name ?? null ,
-                    'description' => null ,
-                    'active'      => ( $app->state ?? null ) === self::APP_STATE_ACTIVE ,
+                    Zitadel::APP_ID      => $app->id   ?? null ,
+                    Zitadel::CLIENT_ID   => $clientId ,
+                    Zitadel::NAME        => $app->name ?? null ,
+                    Zitadel::DESCRIPTION => null ,
+                    Zitadel::ACTIVE      => ( $app->state ?? null ) === self::APP_STATE_ACTIVE ,
                 ] ;
             }
         }
@@ -147,7 +149,7 @@ trait ZitadelClientApplicationTrait
         $endpoint = $this->resolveEndpoint
         (
             ZitadelEndpoint::APPS_SEARCH ,
-            [ 'projectId' => $this->projectId ]
+            [ ZitadelEndpointPlaceholder::PROJECT_ID => $this->projectId ]
         ) ;
 
         return $this->requestAllPages( HttpMethod::POST , $endpoint ) ;

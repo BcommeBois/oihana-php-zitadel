@@ -10,6 +10,7 @@ use oihana\commands\enums\ExitCode;
 use oihana\commands\Kernel;
 use oihana\enums\http\HttpStatusCode;
 use oihana\zitadel\enums\ZitadelOutput;
+use oihana\zitadel\schema\constants\Zitadel;
 use oihana\zitadel\traits\ZitadelClientTrait;
 use oihana\zitadel\webhooks\ZitadelWebhookCatalog;
 use oihana\zitadel\webhooks\ZitadelWebhookDescriptor;
@@ -419,7 +420,7 @@ class ZitadelWebhookCommand extends Kernel
             return ExitCode::SUCCESS ;
         }
 
-        usort( $targets , fn( array $a , array $b ) => strcmp( $b[ 'creationDate' ] , $a[ 'creationDate' ] ) ) ;
+        usort( $targets , fn( array $a , array $b ) => strcmp( $b[ Zitadel::CREATION_DATE ] , $a[ Zitadel::CREATION_DATE ] ) ) ;
 
         $picked = $this->pickTargetInteractively( $io , $targets ) ;
 
@@ -431,14 +432,14 @@ class ZitadelWebhookCommand extends Kernel
 
         if( !( bool ) $input->getOption( self::OPTION_YES ) )
         {
-            if( !$io->confirm( 'Delete Target "' . $picked[ 'name' ] . '" (id: ' . $picked[ 'id' ] . ')?' , false ) )
+            if( !$io->confirm( 'Delete Target "' . $picked[ Zitadel::NAME ] . '" (id: ' . $picked[ Zitadel::ID ] . ')?' , false ) )
             {
                 $io->writeln( '  <comment>·</comment> aborted' ) ;
                 return ExitCode::SUCCESS ;
             }
         }
 
-        $result = $this->zitadelClient->deleteTarget( $picked[ 'id' ] ) ;
+        $result = $this->zitadelClient->deleteTarget( $picked[ Zitadel::ID ] ) ;
 
         if( !( $result[ ZitadelOutput::SUCCESS ] ?? false ) )
         {
@@ -496,7 +497,7 @@ class ZitadelWebhookCommand extends Kernel
         {
             $io->error
             (
-                'A Target named "' . $canonical . '" already exists (id: ' . $existing[ 'id' ] . ').' .
+                'A Target named "' . $canonical . '" already exists (id: ' . $existing[ Zitadel::ID ] . ').' .
                 "\nRun the `rotate $descriptor->key` action to refresh the secret in place," .
                 "\nor the `uninstall $descriptor->key` action to remove it first."
             ) ;
@@ -558,7 +559,7 @@ class ZitadelWebhookCommand extends Kernel
             $targets = array_values( array_filter
             (
                 $targets ,
-                fn( array $target ) :bool => str_starts_with( $target[ 'name' ] , $prefix )
+                fn( array $target ) :bool => str_starts_with( $target[ Zitadel::NAME ] , $prefix )
             )) ;
         }
 
@@ -568,7 +569,7 @@ class ZitadelWebhookCommand extends Kernel
             return ExitCode::SUCCESS ;
         }
 
-        usort( $targets , fn( array $a , array $b ) => strcmp( $b[ 'creationDate' ] , $a[ 'creationDate' ] ) ) ;
+        usort( $targets , fn( array $a , array $b ) => strcmp( $b[ Zitadel::CREATION_DATE ] , $a[ Zitadel::CREATION_DATE ] ) ) ;
 
         $rows = [] ;
 
@@ -576,10 +577,10 @@ class ZitadelWebhookCommand extends Kernel
         {
             $rows[] =
             [
-                $target[ 'name' ] ,
-                $target[ 'id' ] ,
-                $target[ 'endpoint' ] ,
-                $this->formatDate( $target[ 'creationDate' ] ) ,
+                $target[ Zitadel::NAME ] ,
+                $target[ Zitadel::ID ] ,
+                $target[ Zitadel::ENDPOINT ] ,
+                $this->formatDate( $target[ Zitadel::CREATION_DATE ] ) ,
             ] ;
         }
 
@@ -630,15 +631,15 @@ class ZitadelWebhookCommand extends Kernel
             return ExitCode::FAILURE ;
         }
 
-        $endpoint = $existing[ 'endpoint' ] ;
+        $endpoint = $existing[ Zitadel::ENDPOINT ] ;
 
         $io->writeln( "  <comment>Key:</comment>      $descriptor->key" ) ;
         $io->writeln( "  <comment>Event:</comment>    $descriptor->event" ) ;
         $io->writeln( "  <comment>Name:</comment>     $canonical" ) ;
         $io->writeln( "  <comment>Endpoint:</comment> $endpoint" ) ;
-        $io->writeln( '  <comment>·</comment> deleting existing Target id ' . $existing[ 'id' ] ) ;
+        $io->writeln( '  <comment>·</comment> deleting existing Target id ' . $existing[ Zitadel::ID ] ) ;
 
-        $this->zitadelClient->deleteTarget( $existing[ 'id' ] ) ;
+        $this->zitadelClient->deleteTarget( $existing[ Zitadel::ID ] ) ;
 
         $created = $this->createTargetOrFail( $io , $canonical , $endpoint ) ;
 
@@ -703,9 +704,9 @@ class ZitadelWebhookCommand extends Kernel
         }
 
         $io->writeln( '  <comment>Zitadel Cible:</comment>     <info>installed</info>' ) ;
-        $io->writeln( '    id:           ' . $existing[ 'id' ] ) ;
-        $io->writeln( '    endpoint:     ' . $existing[ 'endpoint' ] ) ;
-        $io->writeln( '    creationDate: ' . $this->formatDate( $existing[ 'creationDate' ] ) ) ;
+        $io->writeln( '    id:           ' . $existing[ Zitadel::ID ] ) ;
+        $io->writeln( '    endpoint:     ' . $existing[ Zitadel::ENDPOINT ] ) ;
+        $io->writeln( '    creationDate: ' . $this->formatDate( $existing[ Zitadel::CREATION_DATE ] ) ) ;
         $io->writeln( '' ) ;
         $io->writeln( '<comment>The signing key is only readable at Cible creation. Run `rotate` to generate a fresh one.</comment>' ) ;
 
@@ -751,14 +752,14 @@ class ZitadelWebhookCommand extends Kernel
         {
             if( !( bool ) $input->getOption( self::OPTION_YES ) )
             {
-                if( !$io->confirm( 'Delete Cible "' . $canonical . '" (id: ' . $existing[ 'id' ] . ')?' , false ) )
+                if( !$io->confirm( 'Delete Cible "' . $canonical . '" (id: ' . $existing[ Zitadel::ID ] . ')?' , false ) )
                 {
                     $io->writeln( '  <comment>·</comment> aborted' ) ;
                     return ExitCode::SUCCESS ;
                 }
             }
 
-            $result = $this->zitadelClient->deleteTarget( $existing[ 'id' ] ) ;
+            $result = $this->zitadelClient->deleteTarget( $existing[ Zitadel::ID ] ) ;
 
             if( !( $result[ ZitadelOutput::SUCCESS ] ?? false ) )
             {
@@ -882,7 +883,7 @@ class ZitadelWebhookCommand extends Kernel
      */
     private function findTargetByName( array $targets , string $name ) :?array
     {
-        return array_find( $targets , fn( $target ) => ( $target['name'] ?? null ) === $name );
+        return array_find( $targets , fn( $target ) => ( $target[ Zitadel::NAME ] ?? null ) === $name );
     }
 
     /**
@@ -942,10 +943,10 @@ class ZitadelWebhookCommand extends Kernel
     {
         return
         [
-            'id'           => is_string( $target->id           ?? null ) ? $target->id           : '' ,
-            'name'         => is_string( $target->name         ?? null ) ? $target->name         : '' ,
-            'endpoint'     => is_string( $target->endpoint     ?? null ) ? $target->endpoint     : '' ,
-            'creationDate' => is_string( $target->creationDate ?? null ) ? $target->creationDate : '' ,
+            Zitadel::ID            => is_string( $target->id           ?? null ) ? $target->id           : '' ,
+            Zitadel::NAME          => is_string( $target->name         ?? null ) ? $target->name         : '' ,
+            Zitadel::ENDPOINT      => is_string( $target->endpoint     ?? null ) ? $target->endpoint     : '' ,
+            Zitadel::CREATION_DATE => is_string( $target->creationDate ?? null ) ? $target->creationDate : '' ,
         ] ;
     }
 
@@ -970,7 +971,7 @@ class ZitadelWebhookCommand extends Kernel
 
         foreach( $targets as $target )
         {
-            $label                  = $target[ 'name' ] . '  —  ' . $this->formatDate( $target[ 'creationDate' ] ) . '  —  ' . $target[ 'endpoint' ] ;
+            $label                  = $target[ Zitadel::NAME ] . '  —  ' . $this->formatDate( $target[ Zitadel::CREATION_DATE ] ) . '  —  ' . $target[ Zitadel::ENDPOINT ] ;
             $labels[]               = $label ;
             $targetByLabel[ $label ] = $target ;
         }

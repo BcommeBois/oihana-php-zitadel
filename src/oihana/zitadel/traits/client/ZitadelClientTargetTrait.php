@@ -4,6 +4,10 @@ namespace oihana\zitadel\traits\client;
 
 use oihana\enums\http\HttpMethod;
 
+use oihana\zitadel\enums\ZitadelEndpoint;
+use oihana\zitadel\enums\ZitadelEndpointPlaceholder;
+use oihana\zitadel\schema\constants\Zitadel;
+
 /**
  * Client for the Zitadel V2 Actions API — Targets (webhook destinations
  * created via *Paramètres par défaut → Cibles* in the console) and
@@ -31,6 +35,16 @@ trait ZitadelClientTargetTrait
     use ZitadelClientTrait ;
 
     /**
+     * The payload type of a Target : Zitadel posts the event as JSON.
+     */
+    public const string PAYLOAD_TYPE_JSON = 'PAYLOAD_TYPE_JSON' ;
+
+    /**
+     * The format of the timeout of a Target : a whole number of seconds, as a protobuf duration.
+     */
+    public const string TIMEOUT_FORMAT = '%ds' ;
+
+    /**
      * Creates a Target. The response body carries `id`, `creationDate`
      * and `signingKey` — the latter is the HMAC secret used by Zitadel
      * to sign every outgoing webhook payload.
@@ -50,13 +64,13 @@ trait ZitadelClientTargetTrait
         return $this->requestRaw
         (
             HttpMethod::POST ,
-            '/v2/actions/targets' ,
+            ZitadelEndpoint::TARGETS ,
             [
-                'name'        => $name ,
-                'endpoint'    => $endpoint ,
-                'timeout'     => sprintf( '%ds' , max( 1 , $timeoutSeconds ) ) ,
-                'payloadType' => 'PAYLOAD_TYPE_JSON' ,
-                'restWebhook' => (object) [] ,
+                Zitadel::NAME         => $name ,
+                Zitadel::ENDPOINT     => $endpoint ,
+                Zitadel::TIMEOUT      => sprintf( self::TIMEOUT_FORMAT , max( 1 , $timeoutSeconds ) ) ,
+                Zitadel::PAYLOAD_TYPE => self::PAYLOAD_TYPE_JSON ,
+                Zitadel::REST_WEBHOOK => (object) [] ,
             ]
         ) ;
     }
@@ -69,7 +83,7 @@ trait ZitadelClientTargetTrait
         return $this->requestRaw
         (
             HttpMethod::DELETE ,
-            sprintf( '/v2/actions/targets/%s' , $targetId ) ,
+            $this->resolveEndpoint( ZitadelEndpoint::TARGET_BY_ID , [ ZitadelEndpointPlaceholder::TARGET_ID => $targetId ] ) ,
             null
         ) ;
     }
@@ -85,7 +99,7 @@ trait ZitadelClientTargetTrait
      */
     public function listTargets() :array
     {
-        return $this->requestRaw( HttpMethod::POST , '/v2/actions/targets/search' , (object) [] ) ;
+        return $this->requestRaw( HttpMethod::POST , ZitadelEndpoint::TARGETS_SEARCH , (object) [] ) ;
     }
 
     /**
@@ -102,13 +116,13 @@ trait ZitadelClientTargetTrait
         return $this->requestRaw
         (
             HttpMethod::PUT ,
-            '/v2/actions/executions' ,
+            ZitadelEndpoint::EXECUTIONS ,
             [
-                'condition' =>
+                Zitadel::CONDITION =>
                 [
-                    'event' => [ 'event' => $event ] ,
+                    Zitadel::EVENT => [ Zitadel::EVENT => $event ] ,
                 ] ,
-                'targets' => [ $targetId ] ,
+                Zitadel::TARGETS => [ $targetId ] ,
             ]
         ) ;
     }

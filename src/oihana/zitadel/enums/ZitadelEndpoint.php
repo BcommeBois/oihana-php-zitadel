@@ -112,6 +112,16 @@ class ZitadelEndpoint
      */
     public const string MY_ORG = '/management/v1/orgs/me' ;
 
+    // ------- Actions (Zitadel v2 Action API) : targets and executions
+    //
+    // A Target is the HTTP endpoint Zitadel calls ; an Execution binds
+    // an event condition to one or more Targets.
+
+    public const string TARGETS        = '/v2/actions/targets' ;
+    public const string TARGET_BY_ID   = '/v2/actions/targets/{targetId}' ;
+    public const string TARGETS_SEARCH = '/v2/actions/targets/search' ;
+    public const string EXECUTIONS     = '/v2/actions/executions' ;
+
     // ------- Administrators (Zitadel v2 internal permission service)
 
     /**

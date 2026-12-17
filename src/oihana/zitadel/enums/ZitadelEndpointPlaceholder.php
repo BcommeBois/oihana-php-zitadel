@@ -48,6 +48,11 @@ class ZitadelEndpointPlaceholder
     public const string SESSION_ID = 'sessionId' ;
 
     /**
+     * `{targetId}` — Zitadel action target identifier.
+     */
+    public const string TARGET_ID = 'targetId' ;
+
+    /**
      * `{userId}` — Zitadel user identifier (mirror of the `sub` claim
      * carried by OIDC tokens).
      */
