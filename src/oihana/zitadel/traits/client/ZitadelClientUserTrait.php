@@ -8,6 +8,7 @@ use oihana\zitadel\enums\ZitadelQueryMethod;
 use oihana\zitadel\schema\constants\Zitadel;
 
 use oihana\zitadel\enums\ZitadelEndpoint;
+use oihana\zitadel\exceptions\ZitadelRequestException;
 
 /**
  * Client for the Zitadel Management API (v1).
@@ -149,29 +150,20 @@ trait ZitadelClientUserTrait
      * incrementing `$offset` until the returned chunk is shorter
      * than `$limit`.
      *
+     * A page Zitadel refuses throws : it is never read as an empty page,
+     * which a caller comparing the listing with its own records would take
+     * for "nobody is left".
+     *
      * @param int $limit  Maximum users per page (Zitadel caps at 1000).
      * @param int $offset Skip the first N users.
      *
      * @return array<int, object> The user objects in this page.
+     *
+     * @throws ZitadelRequestException When Zitadel refuses the page.
      */
     public function listUsers( int $limit = 100 , int $offset = 0 ) :array
     {
-        $response = $this->request
-        (
-            HttpMethod::POST ,
-            ZitadelEndpoint::USERS_SEARCH ,
-            [
-                Zitadel::QUERY =>
-                    [
-                        Zitadel::OFFSET => (string) max( 0 , $offset ) ,
-                        Zitadel::LIMIT  => max( 1 , $limit ) ,
-                    ] ,
-            ]
-        ) ;
-
-        $results = $response->result ?? [] ;
-
-        return is_array( $results ) ? $results : [] ;
+        return $this->requestPage( HttpMethod::POST , ZitadelEndpoint::USERS_SEARCH , max( 1 , $limit ) , max( 0 , $offset ) ) ;
     }
 
     /**

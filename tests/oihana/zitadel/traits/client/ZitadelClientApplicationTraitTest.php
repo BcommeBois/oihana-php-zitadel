@@ -2,6 +2,10 @@
 
 namespace tests\oihana\zitadel\traits\client;
 
+use oihana\zitadel\enums\ZitadelError;
+use oihana\zitadel\enums\ZitadelOutput;
+use oihana\zitadel\exceptions\ZitadelRequestException;
+use oihana\zitadel\schema\constants\Zitadel;
 use oihana\zitadel\traits\client\ZitadelClientApplicationTrait;
 use oihana\zitadel\ZitadelClient;
 
@@ -24,8 +28,9 @@ class ZitadelClientApplicationTraitTest extends TestCase
     private const string PROJECT_ID = 'project-1' ;
 
     /**
-     * Builds a ZitadelClient (real constructor) capturing every request()
-     * call and returning a customizable value.
+     * Builds a ZitadelClient (real constructor) capturing every requestRaw()
+     * call and answering the body the responder gives — a refusal when it
+     * is null.
      *
      * @param array<int,array{method:string,path:string,body:mixed}> $calls
      * @param callable|null $responder function( string $method , string $path , mixed $body ): mixed
@@ -34,17 +39,18 @@ class ZitadelClientApplicationTraitTest extends TestCase
     {
         $client = $this->getMockBuilder( ZitadelClient::class )
             ->setConstructorArgs([ 'https://issuer.example' , self::PROJECT_ID , [] ])
-            ->onlyMethods([ 'request' ])
+            ->onlyMethods([ 'requestRaw' ])
             ->getMock() ;
 
         $client
-            ->method( 'request' )
+            ->method( 'requestRaw' )
             ->willReturnCallback
             (
-                function( string $method , string $path , array|object|null $body = null ) use ( &$calls , $responder )
+                function( string $method , string $path , array|object|null $body = null ) use ( &$calls , $responder ) :array
                 {
                     $calls[] = [ 'method' => $method , 'path' => $path , 'body' => $body ] ;
-                    return $responder !== null ? $responder( $method , $path , $body ) : null ;
+                    $return  = $responder !== null ? $responder( $method , $path , $body ) : null ;
+                    return $return === null ? ZitadelOutput::failure( ZitadelError::HTTP_ERROR , 403 ) : ZitadelOutput::success( 200 , $return ) ;
                 }
             ) ;
 
@@ -147,7 +153,7 @@ class ZitadelClientApplicationTraitTest extends TestCase
 
         $this->assertSame( 'POST' , $calls[ 0 ][ 'method' ] ) ;
         $this->assertSame( '/management/v1/projects/project-1/apps/_search' , $calls[ 0 ][ 'path' ] ) ;
-        $this->assertEquals( (object) [] , $calls[ 0 ][ 'body' ] ) ;
+        $this->assertSame( [ Zitadel::QUERY => [ Zitadel::OFFSET => '0' , Zitadel::LIMIT => ZitadelClient::LIST_PAGE_LIMIT ] ] , $calls[ 0 ][ 'body' ] ) ;
     }
 
     public function testSearchApplicationsReturnsTheResultArray() :void
@@ -159,12 +165,31 @@ class ZitadelClientApplicationTraitTest extends TestCase
         $this->assertSame( $apps , $client->searchApplications() ) ;
     }
 
-    public function testSearchApplicationsReturnsEmptyArrayWhenRequestFails() :void
+    public function testSearchApplicationsThrowsWhenZitadelRefuses() :void
     {
         $calls  = [] ;
         $client = $this->createClient( $calls , fn() => null ) ;
 
-        $this->assertSame( [] , $client->searchApplications() ) ;
+        $this->expectException( ZitadelRequestException::class ) ;
+
+        $client->searchApplications() ;
+    }
+
+    public function testSearchApplicationsReadsEveryPage() :void
+    {
+        $calls  = [] ;
+        $client = $this->createClient( $calls , fn( string $method , string $path , array $body ) => (object)
+        [
+            'result' => $body[ Zitadel::QUERY ][ Zitadel::OFFSET ] === '0'
+                      ? array_map( fn( int $i ) => (object) [ 'id' => "app-$i" ] , range( 1 , ZitadelClient::LIST_PAGE_LIMIT ) )
+                      : [ (object) [ 'id' => 'app-last' ] ] ,
+        ]) ;
+
+        $apps = $client->searchApplications() ;
+
+        $this->assertCount( ZitadelClient::LIST_PAGE_LIMIT + 1 , $apps ) ;
+        $this->assertSame( 'app-last' , end( $apps )->id ) ;
+        $this->assertCount( 2 , $calls ) ;
     }
 
     public function testSearchApplicationsReturnsEmptyArrayWhenResultMissing() :void
@@ -237,6 +262,14 @@ class ZitadelClientApplicationTraitTest extends TestCase
     }
 
     public function testFindApplicationByClientIdReturnsNullWhenListIsEmpty() :void
+    {
+        $calls  = [] ;
+        $client = $this->createClient( $calls , fn() => (object) [ 'result' => [] ] ) ;
+
+        $this->assertNull( $client->findApplicationByClientId( 'whatever' ) ) ;
+    }
+
+    public function testFindApplicationByClientIdReturnsNullWhenZitadelRefusesTheListing() :void
     {
         $calls  = [] ;
         $client = $this->createClient( $calls , fn() => null ) ;

@@ -4,6 +4,8 @@ namespace tests\oihana\zitadel\traits\client;
 
 use oihana\zitadel\enums\ZitadelError;
 use oihana\zitadel\enums\ZitadelOutput;
+use oihana\zitadel\exceptions\ZitadelRequestException;
+use oihana\zitadel\schema\constants\Zitadel;
 use oihana\zitadel\traits\client\ZitadelClientTrait;
 use oihana\zitadel\ZitadelClient;
 
@@ -93,6 +95,16 @@ class ZitadelClientTraitTest extends TestCase
             public function exposeRequest( string $method , string $path , array|object|null $body = null , ?int $timeout = null ) :?object
             {
                 return $this->request( $method , $path , $body , $timeout ) ;
+            }
+
+            public function exposeRequestAllPages( string $method , string $path , int $limit = self::LIST_PAGE_LIMIT ) :array
+            {
+                return $this->requestAllPages( $method , $path , $limit ) ;
+            }
+
+            public function exposeRequestPage( string $method , string $path , int $limit , int $offset ) :array
+            {
+                return $this->requestPage( $method , $path , $limit , $offset ) ;
             }
 
             public function exposeRequestRaw( string $method , string $path , array|object|null $body = null , ?int $timeout = null ) :array
@@ -388,6 +400,145 @@ class ZitadelClientTraitTest extends TestCase
         $client = $this->harness( [ $this->tokenResponse() , new Response( 404 , [] , '{"message":"nope"}' ) ] ) ;
 
         $this->assertNull( $client->exposeRequest( 'GET' , '/v2/x' ) ) ;
+    }
+
+    // =========================================================================
+    // requestPage() / requestAllPages() — the lists
+    // =========================================================================
+
+    /**
+     * A page asks for its offset — sent as a string — and its limit, and returns the results.
+     */
+    public function testRequestPageSendsTheQueryAndReturnsTheResults() :void
+    {
+        $client = $this->harness( [ $this->tokenResponse() , new Response( 200 , [] , '{"result":[{"id":"r1"},{"id":"r2"}]}' ) ] ) ;
+
+        $results = $client->exposeRequestPage( 'POST' , '/management/v1/x/_search' , 50 , 100 ) ;
+
+        $this->assertSame( [ 'r1' , 'r2' ] , array_column( $results , 'id' ) ) ;
+
+        $sent = json_decode( (string) $this->history[ 1 ][ 'request' ]->getBody() , true ) ;
+        $this->assertSame( [ Zitadel::QUERY => [ Zitadel::OFFSET => '100' , Zitadel::LIMIT => 50 ] ] , $sent ) ;
+    }
+
+    /**
+     * Zitadel leaves `result` out of an empty list : the page is empty.
+     */
+    public function testRequestPageWithoutResultIsAnEmptyPage() :void
+    {
+        $client = $this->harness( [ $this->tokenResponse() , new Response( 200 , [] , '{"details":{"totalResult":"0"}}' ) ] ) ;
+
+        $this->assertSame( [] , $client->exposeRequestPage( 'POST' , '/management/v1/x/_search' , 100 , 0 ) ) ;
+    }
+
+    /**
+     * A `result` that is not a list is an empty page.
+     */
+    public function testRequestPageWithAResultThatIsNotAListIsAnEmptyPage() :void
+    {
+        $client = $this->harness( [ $this->tokenResponse() , new Response( 200 , [] , '{"result":"unexpected"}' ) ] ) ;
+
+        $this->assertSame( [] , $client->exposeRequestPage( 'POST' , '/management/v1/x/_search' , 100 , 0 ) ) ;
+    }
+
+    /**
+     * A page Zitadel refuses throws, with the request, the error tag and the status : it is never an empty page.
+     */
+    public function testRequestPageThrowsWhenZitadelRefuses() :void
+    {
+        $client = $this->harness( [ $this->tokenResponse() , new Response( 403 , [] , '{"message":"forbidden"}' ) ] ) ;
+
+        try
+        {
+            $client->exposeRequestPage( 'POST' , '/management/v1/x/_search' , 100 , 0 ) ;
+            $this->fail( 'A refused page must throw.' ) ;
+        }
+        catch( ZitadelRequestException $e )
+        {
+            $this->assertSame( 'POST' , $e->method ) ;
+            $this->assertSame( '/management/v1/x/_search' , $e->path ) ;
+            $this->assertSame( ZitadelError::HTTP_ERROR , $e->error ) ;
+            $this->assertSame( 403 , $e->status ) ;
+        }
+    }
+
+    /**
+     * The pages are read until a short one, and their results joined in order.
+     */
+    public function testRequestAllPagesReadsUntilAShortPage() :void
+    {
+        $client = $this->harness
+        ([
+            $this->tokenResponse() ,
+            new Response( 200 , [] , '{"result":[{"id":"r1"},{"id":"r2"}]}' ) ,
+            new Response( 200 , [] , '{"result":[{"id":"r3"}]}' ) ,
+        ]) ;
+
+        $results = $client->exposeRequestAllPages( 'POST' , '/management/v1/x/_search' , 2 ) ;
+
+        $this->assertSame( [ 'r1' , 'r2' , 'r3' ] , array_column( $results , 'id' ) ) ;
+        $this->assertCount( 3 , $this->history ) ;
+
+        $offsets = array_map( fn( array $entry ) => json_decode( (string) $entry[ 'request' ]->getBody() , true )[ Zitadel::QUERY ][ Zitadel::OFFSET ] , array_slice( $this->history , 1 ) ) ;
+        $this->assertSame( [ '0' , '2' ] , $offsets ) ;
+    }
+
+    /**
+     * A full last page asks for one more, which comes back empty.
+     */
+    public function testRequestAllPagesAsksOneMorePageAfterAFullOne() :void
+    {
+        $client = $this->harness
+        ([
+            $this->tokenResponse() ,
+            new Response( 200 , [] , '{"result":[{"id":"r1"},{"id":"r2"}]}' ) ,
+            new Response( 200 , [] , '{"details":{}}' ) ,
+        ]) ;
+
+        $this->assertSame( [ 'r1' , 'r2' ] , array_column( $client->exposeRequestAllPages( 'POST' , '/management/v1/x/_search' , 2 ) , 'id' ) ) ;
+    }
+
+    /**
+     * A limit below one asks for one result per page.
+     */
+    public function testRequestAllPagesClampsTheLimitToOne() :void
+    {
+        $client = $this->harness( [ $this->tokenResponse() , new Response( 200 , [] , '{}' ) ] ) ;
+
+        $client->exposeRequestAllPages( 'POST' , '/management/v1/x/_search' , 0 ) ;
+
+        $sent = json_decode( (string) $this->history[ 1 ][ 'request' ]->getBody() , true ) ;
+        $this->assertSame( 1 , $sent[ Zitadel::QUERY ][ Zitadel::LIMIT ] ) ;
+    }
+
+    /**
+     * The default limit is {@see ZitadelClient::LIST_PAGE_LIMIT}.
+     */
+    public function testRequestAllPagesAsksTheDefaultLimit() :void
+    {
+        $client = $this->harness( [ $this->tokenResponse() , new Response( 200 , [] , '{}' ) ] ) ;
+
+        $client->exposeRequestAllPages( 'POST' , '/management/v1/x/_search' ) ;
+
+        $sent = json_decode( (string) $this->history[ 1 ][ 'request' ]->getBody() , true ) ;
+        $this->assertSame( ZitadelClient::LIST_PAGE_LIMIT , $sent[ Zitadel::QUERY ][ Zitadel::LIMIT ] ) ;
+    }
+
+    /**
+     * A refused page after a read one throws : the first page is never returned as the whole list.
+     */
+    public function testRequestAllPagesThrowsWhenALaterPageIsRefused() :void
+    {
+        $client = $this->harness
+        ([
+            $this->tokenResponse() ,
+            new Response( 200 , [] , '{"result":[{"id":"r1"},{"id":"r2"}]}' ) ,
+            new Response( 503 , [] , '' ) ,
+        ]) ;
+
+        $this->expectException( ZitadelRequestException::class ) ;
+
+        $client->exposeRequestAllPages( 'POST' , '/management/v1/x/_search' , 2 ) ;
     }
 
     // =========================================================================

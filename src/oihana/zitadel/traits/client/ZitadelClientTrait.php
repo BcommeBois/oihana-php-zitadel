@@ -19,6 +19,8 @@ use oihana\enums\oauth2\OAuth2TokenField;
 use oihana\files\enums\FileMimeType;
 use oihana\zitadel\enums\ZitadelError;
 use oihana\zitadel\enums\ZitadelOutput;
+use oihana\zitadel\exceptions\ZitadelRequestException;
+use oihana\zitadel\schema\constants\Zitadel;
 
 use xyz\oihana\schema\auth\Keyfile;
 use xyz\oihana\schema\constants\JWTAlgorithm;
@@ -66,6 +68,12 @@ trait ZitadelClientTrait
      * worst-case latency of bulk session revocation propagation.
      */
     public const int DEFAULT_TIMEOUT_SECONDS = 10 ;
+
+    /**
+     * The results asked per page when a list is read page after page
+     * through {@see requestAllPages()}.
+     */
+    public const int LIST_PAGE_LIMIT = 100 ;
 
     /**
      * Cached management access token.
@@ -175,6 +183,78 @@ trait ZitadelClientTrait
     {
         $result = $this->requestRaw( $method , $path , $body , $timeout ) ;
         return $result[ ZitadelOutput::SUCCESS ] ? $result[ ZitadelOutput::BODY ] : null ;
+    }
+
+    /**
+     * Reads a `_search` endpoint page after page and returns every result.
+     *
+     * Each page asks for `$limit` results from the current offset ; the
+     * reading stops at the first page shorter than `$limit`.
+     *
+     * @param string $method HTTP verb.
+     * @param string $path   Resolved endpoint path.
+     * @param int    $limit  The results asked per page.
+     *
+     * @return array<int, mixed> The results of every page, in order.
+     *
+     * @throws ZitadelRequestException When Zitadel refuses one of the pages.
+     */
+    protected function requestAllPages( string $method , string $path , int $limit = self::LIST_PAGE_LIMIT ) :array
+    {
+        $limit   = max( 1 , $limit ) ;
+        $results = [] ;
+        $offset  = 0 ;
+
+        do
+        {
+            $page    = $this->requestPage( $method , $path , $limit , $offset ) ;
+            $results = [ ...$results , ...$page ] ;
+            $offset += $limit ;
+        }
+        while( count( $page ) === $limit ) ;
+
+        return $results ;
+    }
+
+    /**
+     * Reads one page of a `_search` endpoint.
+     *
+     * A refused request throws : it is never read as an empty page. An
+     * answer without a `result` list — Zitadel leaves the key out of an
+     * empty one — is an empty page.
+     *
+     * @param string $method HTTP verb.
+     * @param string $path   Resolved endpoint path.
+     * @param int    $limit  The results asked.
+     * @param int    $offset The results skipped.
+     *
+     * @return array<int, mixed> The results of the page.
+     *
+     * @throws ZitadelRequestException When Zitadel refuses the request.
+     */
+    protected function requestPage( string $method , string $path , int $limit , int $offset ) :array
+    {
+        $output = $this->requestRaw
+        (
+            $method ,
+            $path ,
+            [
+                Zitadel::QUERY =>
+                [
+                    Zitadel::OFFSET => (string) $offset ,
+                    Zitadel::LIMIT  => $limit ,
+                ] ,
+            ]
+        ) ;
+
+        if( !$output[ ZitadelOutput::SUCCESS ] )
+        {
+            throw new ZitadelRequestException( $method , $path , $output[ ZitadelOutput::ERROR ] , $output[ ZitadelOutput::STATUS ] ) ;
+        }
+
+        $results = $output[ ZitadelOutput::BODY ]->result ?? [] ;
+
+        return is_array( $results ) ? $results : [] ;
     }
 
     /**

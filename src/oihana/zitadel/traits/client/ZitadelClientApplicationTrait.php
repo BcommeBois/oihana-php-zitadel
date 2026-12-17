@@ -2,7 +2,10 @@
 
 namespace oihana\zitadel\traits\client;
 
+use oihana\enums\http\HttpMethod;
+
 use oihana\zitadel\enums\ZitadelEndpoint;
+use oihana\zitadel\exceptions\ZitadelRequestException;
 
 /**
  * Zitadel Management API methods for project-side applications.
@@ -98,7 +101,16 @@ trait ZitadelClientApplicationTrait
      */
     public function findApplicationByClientId( string $clientId ) :?object
     {
-        foreach( $this->searchApplications() as $app )
+        try
+        {
+            $apps = $this->searchApplications() ;
+        }
+        catch( ZitadelRequestException )
+        {
+            return null ;
+        }
+
+        foreach( $apps as $app )
         {
             $oidcClientId = $app->oidcConfig->clientId ?? null ;
             $apiClientId  = $app->apiConfig->clientId  ?? null ;
@@ -122,11 +134,13 @@ trait ZitadelClientApplicationTrait
     /**
      * Returns the raw list of applications defined in the Zitadel project.
      *
-     * The response is not paginated further — callers are expected to hold the
-     * full list since a project typically has a small bounded number of apps.
+     * The applications are read page after page, {@see self::LIST_PAGE_LIMIT}
+     * at a time, until a short page. A page Zitadel refuses throws : it is
+     * never read as an empty list.
      *
-     * @return array<object> The list of raw app objects as returned by Zitadel,
-     *                       or an empty array on failure.
+     * @return array<object> The list of raw app objects as returned by Zitadel.
+     *
+     * @throws ZitadelRequestException When Zitadel refuses one of the pages.
      */
     public function searchApplications() :array
     {
@@ -136,13 +150,6 @@ trait ZitadelClientApplicationTrait
             [ 'projectId' => $this->projectId ]
         ) ;
 
-        $result = $this->request( 'POST' , $endpoint , (object)[] ) ;
-
-        if( !$result || !isset( $result->result ) || !is_array( $result->result ) )
-        {
-            return [] ;
-        }
-
-        return $result->result ;
+        return $this->requestAllPages( HttpMethod::POST , $endpoint ) ;
     }
 }

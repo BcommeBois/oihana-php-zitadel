@@ -2,6 +2,9 @@
 
 namespace tests\oihana\zitadel\traits\client;
 
+use oihana\zitadel\enums\ZitadelError;
+use oihana\zitadel\enums\ZitadelOutput;
+use oihana\zitadel\exceptions\ZitadelRequestException;
 use oihana\zitadel\schema\constants\Zitadel;
 use oihana\zitadel\traits\client\ZitadelClientRoleTrait;
 use oihana\zitadel\ZitadelClient;
@@ -27,8 +30,9 @@ class ZitadelClientRoleTraitTest extends TestCase
 
     /**
      * Builds a ZitadelClient (real constructor, so `$projectId` is set)
-     * whose protected request() returns the supplied value and captures
-     * the call triplet.
+     * whose protected requestRaw() answers the supplied body — a refusal
+     * when it is null — and captures the call triplet. A callable return
+     * answers each call with the body it gives for the sent request.
      *
      * @param array<string,mixed> $captured
      */
@@ -36,17 +40,18 @@ class ZitadelClientRoleTraitTest extends TestCase
     {
         $client = $this->getMockBuilder( ZitadelClient::class )
             ->setConstructorArgs([ 'https://issuer.example' , self::PROJECT_ID , [] ])
-            ->onlyMethods([ 'request' ])
+            ->onlyMethods([ 'requestRaw' ])
             ->getMock() ;
 
         $client
-            ->method( 'request' )
+            ->method( 'requestRaw' )
             ->willReturnCallback
             (
-                function( string $method , string $path , array|object|null $body = null ) use ( &$captured , $return )
+                function( string $method , string $path , array|object|null $body = null ) use ( &$captured , $return ) :array
                 {
                     $captured = [ 'method' => $method , 'path' => $path , 'body' => $body ] ;
-                    return $return ;
+                    $return   = is_callable( $return ) ? $return( $body ) : $return ;
+                    return $return === null ? ZitadelOutput::failure( ZitadelError::HTTP_ERROR , 403 ) : ZitadelOutput::success( 200 , $return ) ;
                 }
             ) ;
 
@@ -188,11 +193,30 @@ class ZitadelClientRoleTraitTest extends TestCase
         $this->assertSame( [] , $client->listRoles() ) ;
     }
 
-    public function testListRolesReturnsEmptyArrayWhenRequestFails() :void
+    public function testListRolesThrowsWhenZitadelRefuses() :void
     {
         $captured = [] ;
         $client   = $this->createClient( null , $captured ) ;
 
-        $this->assertSame( [] , $client->listRoles() ) ;
+        $this->expectException( ZitadelRequestException::class ) ;
+
+        $client->listRoles() ;
+    }
+
+    public function testListRolesReadsEveryPage() :void
+    {
+        $captured = [] ;
+        $client   = $this->createClient( fn( array $body ) => (object)
+        [
+            'result' => $body[ Zitadel::QUERY ][ Zitadel::OFFSET ] === '0'
+                      ? array_map( fn( int $i ) => (object) [ 'key' => "role-$i" ] , range( 1 , ZitadelClient::LIST_PAGE_LIMIT ) )
+                      : [ (object) [ 'key' => 'role-last' ] ] ,
+        ] , $captured ) ;
+
+        $roles = $client->listRoles() ;
+
+        $this->assertCount( ZitadelClient::LIST_PAGE_LIMIT + 1 , $roles ) ;
+        $this->assertSame( 'role-last' , end( $roles )->key ) ;
+        $this->assertSame( (string) ZitadelClient::LIST_PAGE_LIMIT , $captured[ 'body' ][ Zitadel::QUERY ][ Zitadel::OFFSET ] ) ;
     }
 }

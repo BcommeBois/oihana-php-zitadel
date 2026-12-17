@@ -6,6 +6,7 @@ use oihana\enums\http\HttpMethod;
 use oihana\zitadel\schema\constants\Zitadel;
 
 use oihana\zitadel\enums\ZitadelEndpoint;
+use oihana\zitadel\exceptions\ZitadelRequestException;
 
 /**
  * Zitadel Management API role-management surface (v1).
@@ -86,23 +87,22 @@ trait ZitadelClientRoleTrait
 
     /**
      * Lists all roles in the project.
+     *
+     * The roles are read page after page, {@see self::LIST_PAGE_LIMIT} at a
+     * time, until a short page. A page Zitadel refuses throws : it is never
+     * read as an empty list.
+     *
+     * @return array<int, object> Every role of the project.
+     *
+     * @throws ZitadelRequestException When Zitadel refuses one of the pages.
      */
     public function listRoles() :array
     {
-        $response = $this->request
+        return $this->requestAllPages
         (
             HttpMethod::POST ,
-            $this->resolveEndpoint( ZitadelEndpoint::ROLES_SEARCH , [ Zitadel::PROJECT_ID => $this->projectId ] ) ,
-            [
-                Zitadel::QUERY =>
-                    [
-                        Zitadel::OFFSET => '0' ,
-                        Zitadel::LIMIT => 100
-                    ]
-            ]
+            $this->resolveEndpoint( ZitadelEndpoint::ROLES_SEARCH , [ Zitadel::PROJECT_ID => $this->projectId ] )
         ) ;
-
-        return $response->result ?? [] ;
     }
 
     /**

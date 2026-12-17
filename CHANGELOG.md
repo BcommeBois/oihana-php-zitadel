@@ -15,8 +15,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   parameter — the client address already vetted by the caller, stored on
   insert and on every refresh. When omitted, the address is still resolved
   through `getClientIp( $request )` as before.
+- `ZitadelRequestException` (`oihana\zitadel\exceptions`), thrown when Zitadel refuses a
+  listing : it carries the HTTP verb, the path, the error tag of `ZitadelError` and the HTTP status
+  (`0` when no answer was received).
+- `ZitadelClientTrait::LIST_PAGE_LIMIT` (100), the results asked per page when a list is read page
+  after page, and the two protected helpers that read the `_search` endpoints : `requestPage()` (one
+  page) and `requestAllPages()` (every page, until a short one).
 
 ### Changed
+
+- **Breaking —** `listUsers()`, `listRoles()` and `searchApplications()` throw a
+  `ZitadelRequestException` when Zitadel refuses the request, where they returned `[]`. A refused
+  listing read as an empty one let a caller comparing it with its own records take every record for
+  an orphan. An answer without a `result` list is still an empty list.
+  `findApplicationByClientId()` keeps its contract : it answers `null` when the listing is refused.
+  `searchApplications()` now sends the `query` of the page (offset and limit) where it sent an empty
+  body.
 
 - CI (`docs.yml`): bumped the GitHub Pages actions to their Node 24 releases
   to clear the "Node.js 20 is deprecated" runner warnings —
@@ -48,6 +62,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   tested against a Guzzle `MockHandler` without a live Zitadel instance.
 
 ### Fixed
+
+- `listRoles()` and `searchApplications()` read every page of the project. `listRoles()` read the
+  first 100 roles only, and `searchApplications()` the first page Zitadel answers by default : a role
+  or an application past it was never seen.
 
 - `ZitadelClientUserTrait::setUsername()`: the V2 UpdateUser endpoint
   (`PATCH /v2/users/{userId}`) resolves the user type from a `oneof type`

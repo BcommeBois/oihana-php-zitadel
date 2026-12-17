@@ -3,6 +3,9 @@
 namespace tests\oihana\zitadel\traits\client;
 
 use oihana\zitadel\enums\ZitadelEndpoint;
+use oihana\zitadel\enums\ZitadelError;
+use oihana\zitadel\enums\ZitadelOutput;
+use oihana\zitadel\exceptions\ZitadelRequestException;
 use oihana\zitadel\schema\constants\Zitadel;
 use oihana\zitadel\traits\client\ZitadelClientUserTrait;
 use oihana\zitadel\ZitadelClient;
@@ -615,12 +618,14 @@ class ZitadelClientUserTraitTest extends TestCase
         $this->assertSame( [] , $client->listUsers() ) ;
     }
 
-    public function testListUsersReturnsEmptyArrayWhenRequestFails() :void
+    public function testListUsersThrowsWhenZitadelRefuses() :void
     {
         $captured = [] ;
         $client   = $this->createRequestClientReturning( null , $captured ) ;
 
-        $this->assertSame( [] , $client->listUsers() ) ;
+        $this->expectException( ZitadelRequestException::class ) ;
+
+        $client->listUsers() ;
     }
 
     public function testListUsersReturnsEmptyArrayWhenResultIsNotAnArray() :void
@@ -632,8 +637,8 @@ class ZitadelClientUserTraitTest extends TestCase
     }
 
     /**
-     * Builds a ZitadelClient mock whose protected request() returns the
-     * supplied value (object / null) and captures the call triplet —
+     * Builds a ZitadelClient mock whose protected requestRaw() answers the
+     * supplied body — a refusal when it is null — and captures the call triplet —
      * used for the read paths (findUserByEmail / listUsers) that branch
      * on the decoded body shape.
      *
@@ -643,17 +648,17 @@ class ZitadelClientUserTraitTest extends TestCase
     {
         $client = $this->getMockBuilder( ZitadelClient::class )
             ->disableOriginalConstructor()
-            ->onlyMethods([ 'request' ])
+            ->onlyMethods([ 'requestRaw' ])
             ->getMock() ;
 
         $client
-            ->method( 'request' )
+            ->method( 'requestRaw' )
             ->willReturnCallback
             (
-                function( string $method , string $path , array|object|null $body = null ) use ( &$captured , $return )
+                function( string $method , string $path , array|object|null $body = null ) use ( &$captured , $return ) :array
                 {
                     $captured = [ 'method' => $method , 'path' => $path , 'body' => $body ] ;
-                    return $return ;
+                    return $return === null ? ZitadelOutput::failure( ZitadelError::HTTP_ERROR , 403 ) : ZitadelOutput::success( 200 , $return ) ;
                 }
             ) ;
 
