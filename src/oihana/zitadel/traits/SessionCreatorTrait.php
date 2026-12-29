@@ -11,6 +11,7 @@ use oihana\arango\enums\Arango;
 use oihana\enums\Boolean;
 use oihana\enums\HashAlgorithm;
 use oihana\enums\http\HttpHeader;
+use oihana\zitadel\DeviceMemory;
 
 use xyz\oihana\schema\auth\Invitation;
 use xyz\oihana\schema\auth\Session;
@@ -39,6 +40,7 @@ use function oihana\core\strings\key;
  * - Documents|null           $invitationsModel     Invitations Documents model (optional — enables pending invitation acceptance on first login).
  * - OAuthClientResolver|null $oauthClientResolver  Resolver used to enrich Session.name with the human-readable Zitadel app label (optional).
  * - int                      $sessionDuration      Session lifetime in seconds.
+ * - DeviceMemory|null        $deviceMemory         What remembers the devices of the users (optional — tells Session.newDevice).
  *
  * The host class must also inherit from Controller (which exposes $this->logger via LoggerTrait).
  *
@@ -72,6 +74,10 @@ trait SessionCreatorTrait
      * (e.g. `DELETE /v2/sessions/{sid}` at revoke time). At insert time only
      * — the upsert/update path is handled by the auto-repair step in
      * `CheckJwtAuthentication` (separate concern).
+     *
+     * When the host has a {@see \oihana\zitadel\DeviceMemory}, `session.newDevice` tells whether the
+     * session comes from a device its user had never used. It is told at insert time only : a session
+     * that goes on keeps what it said, and its device is remembered for longer.
      *
      * @param Request|null      $request       Incoming request (for client IP + User-Agent).
      * @param string|null       $accessToken   The access token whose SHA-256 hash indexes the session.
@@ -201,6 +207,8 @@ trait SessionCreatorTrait
                     Arango::DOC   => $updateDoc ,
                 ]) ;
 
+                $this->rememberDevice( $session->userId ?? $userKey , $userAgent ) ;
+
                 $this->logger?->info( "Session refreshed for user $identifier (client $clientId)" ) ;
 
                 return $session->userId ?? $userKey ;
@@ -221,6 +229,7 @@ trait SessionCreatorTrait
                     Session::TOKEN_HASH => $tokenHash ,
                     Session::REVOKED_AT => null ,
                     Session::EXPIRES_AT => $expiresAt ,
+                    Session::NEW_DEVICE => $this->rememberDevice( $userKey , $userAgent ) ,
                 ] ,
             ]) ;
 
@@ -466,6 +475,36 @@ trait SessionCreatorTrait
         catch( Throwable $e )
         {
             $this->logger?->warning( "Failed to mark invitation accepted: " . $e->getMessage() ) ;
+        }
+    }
+
+    /**
+     * Remembers the device of a user, and tells whether it is new.
+     *
+     * All exceptions are swallowed: a device that cannot be remembered must not break the login.
+     *
+     * @param string|null $userKey   The ArangoDB user `_key`, or null when the user is unknown.
+     * @param string|null $userAgent The `User-Agent` of the request.
+     *
+     * @return bool|null Whether the device is new for the user, or null when nothing tells.
+     */
+    private function rememberDevice( ?string $userKey , ?string $userAgent ) :?bool
+    {
+        $memory = $this->deviceMemory ?? null ; // a host written before the devices does not declare it
+
+        if( $userKey === null || !$memory instanceof DeviceMemory )
+        {
+            return null ;
+        }
+
+        try
+        {
+            return $memory->remember( $userKey , $userAgent ) ;
+        }
+        catch( Throwable $e )
+        {
+            $this->logger?->warning( "Failed to remember the device of user $userKey: " . $e->getMessage() ) ;
+            return null ;
         }
     }
 }

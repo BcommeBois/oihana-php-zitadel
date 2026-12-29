@@ -2,12 +2,15 @@
 
 namespace tests\oihana\zitadel\traits;
 
+use oihana\arango\enums\Arango;
 use oihana\arango\models\Documents;
 use oihana\enums\HashAlgorithm;
 use xyz\oihana\schema\auth\Invitation;
 use xyz\oihana\schema\auth\Session;
 use xyz\oihana\schema\auth\User;
 use xyz\oihana\schema\constants\InvitationStatus;
+use xyz\oihana\schema\constants\UserStatus;
+use oihana\zitadel\DeviceMemory;
 use oihana\zitadel\OAuthClientResolver;
 use oihana\zitadel\traits\SessionCreatorTrait;
 
@@ -15,10 +18,13 @@ use org\schema\constants\Schema;
 
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\CoversTrait;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
 use Psr\Log\LoggerInterface;
+
+use RuntimeException;
 
 use Slim\Psr7\Factory\ServerRequestFactory;
 
@@ -45,6 +51,14 @@ class SessionCreatorFixture
     public ?OAuthClientResolver  $oauthClientResolver = null ;
     public int                   $sessionDuration     = 2592000 ;
     public ?LoggerInterface      $logger              = null ;
+}
+
+/**
+ * A host that remembers the devices of its users.
+ */
+class SessionCreatorWithDevicesFixture extends SessionCreatorFixture
+{
+    public ?DeviceMemory $deviceMemory = null ;
 }
 
 #[CoversTrait( SessionCreatorTrait::class )]
@@ -802,5 +816,154 @@ class SessionCreatorTraitTest extends TestCase
         $fixture->recordSuccessfulLogin( '42' ) ;
 
         $this->expectNotToPerformAssertions() ;
+    }
+
+    // =========================================================================
+    // The device of a session
+    // =========================================================================
+
+    /**
+     * Builds a host whose memory gives an answer, with the session it finds.
+     *
+     * @param DeviceMemory|null $memory   What remembers the devices.
+     * @param Documents         $sessions The model of the sessions.
+     * @param object|null       $user     The user the token names, or null when nobody is known.
+     *
+     * @return SessionCreatorWithDevicesFixture
+     */
+    private function hostWithDevices( ?DeviceMemory $memory , Documents $sessions , ?object $user ) :SessionCreatorWithDevicesFixture
+    {
+        $host = new SessionCreatorWithDevicesFixture() ;
+
+        $host->deviceMemory  = $memory ;
+        $host->sessionsModel = $sessions ;
+        $host->usersModel    = $this->createUsersMock( $user ) ;
+
+        return $host ;
+    }
+
+    /**
+     * The model of the sessions, which keeps what is inserted.
+     *
+     * @param array $found    The sessions already there.
+     * @param array $inserted What is inserted (by reference).
+     *
+     * @return Documents&MockObject
+     */
+    private function sessionsThatKeep( array $found , array &$inserted ) :Documents&MockObject
+    {
+        $sessions = $this->createSessionsMock() ;
+
+        $sessions->method( 'list'   )->willReturn( $found ) ;
+        $sessions->method( 'insert' )->willReturnCallback( function( array $init ) use ( &$inserted ) :?object
+        {
+            $inserted[] = $init[ Arango::DOC ] ;
+            return (object) $init[ Arango::DOC ] ;
+        } ) ;
+
+        return $sessions ;
+    }
+
+    /**
+     * What the memory answers is written in the session, whatever it answers.
+     */
+    #[TestWith([ true  ])]
+    #[TestWith([ false ])]
+    #[TestWith([ null  ])]
+    public function testANewSessionTellsWhetherItsDeviceIsNew( ?bool $answer ) :void
+    {
+        $inserted = [] ;
+        $memory   = $this->createMock( DeviceMemory::class ) ;
+
+        $memory->expects( $this->once() )->method( 'remember' )->with( 'u1' , 'Mozilla/5.0 (Macintosh)' )->willReturn( $answer ) ;
+
+        $host = $this->hostWithDevices( $memory , $this->sessionsThatKeep( [] , $inserted ) , (object) [ Schema::_KEY => 'u1' , User::STATUS => UserStatus::ACTIVE ] ) ;
+
+        $this->assertSame( 'u1' , $host->createSession( $this->createRequest() , 'token' , 'sub-1' , 'client-1' ) ) ;
+        $this->assertCount( 1 , $inserted ) ;
+        $this->assertArrayHasKey( Session::NEW_DEVICE , $inserted[ 0 ] ) ;
+        $this->assertSame( $answer , $inserted[ 0 ][ Session::NEW_DEVICE ] ) ;
+    }
+
+    /**
+     * A session that goes on keeps what it said, and its device is remembered for longer.
+     */
+    public function testASessionThatGoesOnKeepsWhatItSaid() :void
+    {
+        $inserted = [] ;
+        $updated  = null ;
+        $memory   = $this->createMock( DeviceMemory::class ) ;
+        $sessions = $this->sessionsThatKeep( [ (object) [ Schema::_KEY => 's1' , Session::USER_ID => 'u1' ] ] , $inserted ) ;
+
+        $memory->expects( $this->once() )->method( 'remember' )->with( 'u1' , 'Mozilla/5.0 (Macintosh)' )->willReturn( true ) ;
+        $sessions->method( 'update' )->willReturnCallback( function( array $init ) use ( &$updated ) :?object
+        {
+            $updated = $init[ Arango::DOC ] ;
+            return null ;
+        } ) ;
+
+        $host = $this->hostWithDevices( $memory , $sessions , (object) [ Schema::_KEY => 'u1' , User::STATUS => UserStatus::ACTIVE ] ) ;
+
+        $this->assertSame( 'u1' , $host->createSession( $this->createRequest() , 'token' , 'sub-1' , 'client-1' ) ) ;
+        $this->assertSame( [] , $inserted ) ;
+        $this->assertIsArray( $updated ) ;
+        $this->assertArrayNotHasKey( Session::NEW_DEVICE , $updated ) ;
+    }
+
+    /**
+     * A memory that fails is told to the log ; the session is created, and tells nothing.
+     */
+    public function testAMemoryThatFailsDoesNotPreventTheSession() :void
+    {
+        $inserted = [] ;
+        $memory   = $this->createMock( DeviceMemory::class ) ;
+        $logger   = $this->createMock( LoggerInterface::class ) ;
+
+        $memory->method( 'remember' )->willThrowException( new RuntimeException( 'no base' ) ) ;
+        $logger->expects( $this->once() )->method( 'warning' )->with( $this->stringContains( 'no base' ) ) ;
+
+        $host = $this->hostWithDevices( $memory , $this->sessionsThatKeep( [] , $inserted ) , (object) [ Schema::_KEY => 'u1' , User::STATUS => UserStatus::ACTIVE ] ) ;
+
+        $host->logger = $logger ;
+
+        $this->assertSame( 'u1' , $host->createSession( $this->createRequest() , 'token' , 'sub-1' , 'client-1' ) ) ;
+        $this->assertCount( 1 , $inserted ) ;
+        $this->assertNull( $inserted[ 0 ][ Session::NEW_DEVICE ] ) ;
+    }
+
+    /**
+     * Nothing is remembered for a user nobody knows, nor for an account whose session is refused.
+     */
+    #[TestWith([ null , 1 ])]
+    #[TestWith([ UserStatus::DISABLED , 0 ])]
+    public function testNothingIsRememberedWithoutAnAccountThatSignsIn( ?string $status , int $sessions ) :void
+    {
+        $inserted = [] ;
+        $memory   = $this->createMock( DeviceMemory::class ) ;
+
+        $memory->expects( $this->never() )->method( 'remember' ) ;
+
+        $user = $status === null ? null : (object) [ Schema::_KEY => 'u1' , User::STATUS => $status ] ;
+
+        $this->hostWithDevices( $memory , $this->sessionsThatKeep( [] , $inserted ) , $user )->createSession( $this->createRequest() , 'token' , 'sub-1' , 'client-1' ) ;
+
+        $this->assertCount( $sessions , $inserted ) ;
+    }
+
+    /**
+     * A host without a memory, declared or not, creates its sessions as before.
+     */
+    public function testAHostWithoutAMemoryCreatesItsSessionsAsBefore() :void
+    {
+        $inserted = [] ;
+        $user     = (object) [ Schema::_KEY => 'u1' , User::STATUS => UserStatus::ACTIVE ] ;
+        $sessions = $this->sessionsThatKeep( [] , $inserted ) ;
+
+        $this->hostWithDevices( null , $sessions , $user )->createSession( $this->createRequest() , 'token' , 'sub-1' , 'client-1' ) ;
+        $this->createFixture( $sessions , $this->createUsersMock( $user ) )->createSession( $this->createRequest() , 'token' , 'sub-1' , 'client-1' ) ;
+
+        $this->assertCount( 2 , $inserted ) ;
+        $this->assertNull( $inserted[ 0 ][ Session::NEW_DEVICE ] ) ;
+        $this->assertNull( $inserted[ 1 ][ Session::NEW_DEVICE ] ) ;
     }
 }

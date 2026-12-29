@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   parameter — the client address already vetted by the caller, stored on
   insert and on every refresh. When omitted, the address is still resolved
   through `getClientIp( $request )` as before.
+- `DeviceMemory`, what remembers the devices of the users : `remember( $userKey , $userAgent )` tells whether a device is new.
+  A host of `SessionCreatorTrait` that declares `?DeviceMemory $deviceMemory` gets `session.newDevice` on each session it
+  creates. A session that goes on keeps what it said. A memory that fails is logged, and the session is created without it ;
+  a host that declares nothing works as before.
 - `ZitadelRequestException` (`oihana\zitadel\exceptions`), thrown when Zitadel refuses a
   listing : it carries the HTTP verb, the path, the error tag of `ZitadelError` and the HTTP status
   (`0` when no answer was received).
