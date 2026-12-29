@@ -77,6 +77,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   cannot sort without a recorded history and was inert anyway. `composer test`
   exited 1 on a fully green suite once 13.3 was installed. Aligns with
   `oihana/php-core` and `oihana/php-middleware`; no test code changed.
+- Test config (`phpunit.xml`), PHPUnit 13.5: the schema moves to `13.5` and
+  `executionOrder="depends"` (deprecated, dropped in 14) becomes
+  `resolveDependencies="true"`. The CI, which installs the latest `^13`,
+  exited 1 on a fully green suite once 13.5 was released. The dev dependency
+  `phpunit/phpunit` moves from `^13` to `^13.5`, the first release that knows
+  this schema; no test code changed.
 - `ZitadelClientTrait`: the internal Guzzle client is now built through a
   single overridable `protected createHttpClient( array $config ): Client`
   factory instead of two inline `new Client( … )` calls in `refreshToken()`
