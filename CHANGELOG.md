@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-29
+
+This release makes the sessions and the listings more reliable. A session can now record the client
+address already vetted by the application, and tell whether it comes from a new device. The lists of
+roles and applications read every page, and `ZitadelClient` can count the administrator roles of a
+user. Renaming a user through `setUsername()` works again.
+
+**Breaking —** `listUsers()`, `listRoles()` and `searchApplications()` now throw a
+`ZitadelRequestException` when Zitadel refuses the request, instead of returning an empty array.
+
 ### Added
 
 - Coverage tooling: composer `coverage` and `coverage:md` scripts plus `tools/clover-to-markdown.php` (PHPUnit Clover → Markdown summary under `build/coverage/`), matching the other `oihana/php-*` libraries. The unit suite now reaches **100% line, method and class coverage** (1190/1190 lines) — see the per-lot `### Tests` entries below for how the Zitadel client surface, session plumbing and Console command were brought under test without a live Zitadel instance.
