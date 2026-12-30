@@ -17,7 +17,7 @@ namespace oihana\zitadel\enums;
  * a Zitadel failure to an API-side outcome on the consuming application.
  *
  * Audited against the public `zitadel/zitadel` repository @ `main` on
- * 2026-04-28. See the constants' PHPDoc for the source file each ID
+ * 2026-04-28, and @ `v4.23.2` on 2026-12-30 for the lock errors. See the constants' PHPDoc for the source file each ID
  * comes from.
  *
  * @package oihana\zitadel\enums
@@ -96,6 +96,30 @@ class ZitadelErrorId
      * `zerrors.ThrowPreconditionFailed(err, "COMMAND-Aesh5", "Errors.User.Password.NotChanged")`.
      */
     public const string PASSWORD_NOT_CHANGED = 'COMMAND-Aesh5' ;
+
+    // -------------------------------------------------------------------------
+    // Lock and unlock errors
+    // -------------------------------------------------------------------------
+
+    /**
+     * The user cannot be locked : it is locked already, or deactivated.
+     *
+     * Zitadel answers a `400`, never a `409`.
+     *
+     * Source: `internal/command/user_v2.go`, `LockUserV2()` (v4.23.2) —
+     * `zerrors.ThrowPreconditionFailed(nil, "COMMAND-lgws8wtsqf", "Errors.User.ShouldBeActiveOrInitial")`.
+     */
+    public const string USER_NOT_LOCKABLE = 'COMMAND-lgws8wtsqf' ;
+
+    /**
+     * The user cannot be unlocked : it is not locked.
+     *
+     * Zitadel answers a `400`, never a `409`.
+     *
+     * Source: `internal/command/user_v2.go`, `UnlockUserV2()` (v4.23.2) —
+     * `zerrors.ThrowPreconditionFailed(nil, "COMMAND-olb9vb0oca", "Errors.User.NotLocked")`.
+     */
+    public const string USER_NOT_LOCKED = 'COMMAND-olb9vb0oca' ;
 
     // -------------------------------------------------------------------------
     // Aggregates

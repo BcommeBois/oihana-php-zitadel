@@ -8,6 +8,7 @@ use oihana\zitadel\enums\ZitadelQueryMethod;
 use oihana\zitadel\schema\constants\Zitadel;
 
 use oihana\zitadel\enums\ZitadelEndpoint;
+use oihana\zitadel\enums\ZitadelErrorId;
 use oihana\zitadel\exceptions\ZitadelRequestException;
 
 /**
@@ -179,8 +180,10 @@ trait ZitadelClientUserTrait
      * not account suspension.
      *
      * Uses {@see requestRaw()} so the caller can distinguish a
-     * successful lock from a `409` "already locked" idempotent case
-     * and from `5xx` transient failures that must be retried.
+     * successful lock from a user that cannot be locked — a `400` that
+     * carries {@see ZitadelErrorId::USER_NOT_LOCKABLE}, when it is locked
+     * already or deactivated — and from `5xx` transient failures that
+     * must be retried.
      *
      * @param string $userId The Zitadel user identifier.
      *
@@ -330,6 +333,8 @@ trait ZitadelClientUserTrait
      *
      * Uses {@see requestRaw()} so the caller can retry on transient
      * `5xx` / transport failures without misinterpreting the body shape.
+     * A user that is not locked gives a `400` that carries
+     * {@see ZitadelErrorId::USER_NOT_LOCKED}.
      *
      * @param string $userId The Zitadel user identifier.
      *

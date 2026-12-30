@@ -126,4 +126,24 @@ class ZitadelErrorIdTest extends TestCase
 
         $this->assertFalse( ZitadelErrorId::bodyMatchesAny( $rawBody , ZitadelErrorId::WRONG_CURRENT_PASSWORD_IDS ) ) ;
     }
+
+    // =========================================================================
+    // Lock and unlock
+    // =========================================================================
+
+    public function testAUserThatCannotBeLockedIsTold() :void
+    {
+        $rawBody = '{"code":9,"message":"User must be active or initial (COMMAND-lgws8wtsqf)"}' ;
+
+        $this->assertTrue ( ZitadelErrorId::bodyMatchesAny( $rawBody , [ ZitadelErrorId::USER_NOT_LOCKABLE ] ) ) ;
+        $this->assertFalse( ZitadelErrorId::bodyMatchesAny( $rawBody , [ ZitadelErrorId::USER_NOT_LOCKED   ] ) ) ;
+    }
+
+    public function testAUserThatIsNotLockedIsTold() :void
+    {
+        $rawBody = '{"code":9,"message":"User is not locked (COMMAND-olb9vb0oca)"}' ;
+
+        $this->assertTrue ( ZitadelErrorId::bodyMatchesAny( $rawBody , [ ZitadelErrorId::USER_NOT_LOCKED   ] ) ) ;
+        $this->assertFalse( ZitadelErrorId::bodyMatchesAny( $rawBody , [ ZitadelErrorId::USER_NOT_LOCKABLE ] ) ) ;
+    }
 }

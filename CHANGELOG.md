@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `ZitadelErrorId::USER_NOT_LOCKABLE` and `ZitadelErrorId::USER_NOT_LOCKED` (2026-12-30), what Zitadel answers when a user
+  is locked twice, or unlocked without being locked. Both are a `400`, never a `409` : the identifier alone tells them from
+  a request that is wrong.
+
 ## [0.2.0] - 2026-12-29
 
 This release makes the sessions and the listings more reliable. A session can now record the client
