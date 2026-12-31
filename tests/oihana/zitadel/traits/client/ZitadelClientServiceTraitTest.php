@@ -3,6 +3,7 @@
 namespace tests\oihana\zitadel\traits\client;
 
 use oihana\zitadel\enums\ZitadelEndpoint;
+use oihana\zitadel\exceptions\ZitadelRequestException;
 use oihana\zitadel\traits\client\ZitadelClientServiceTrait;
 use oihana\zitadel\ZitadelClient;
 
@@ -689,6 +690,61 @@ class ZitadelClientServiceTraitTest extends TestCase
         $this->assertFalse( $client->deleteUserKey( 'mu' , 'gone-key' ) ) ;
         $this->assertSame( 404 , $client->getLastServiceErrorStatus() ) ;
         $this->assertStringContainsString( 'key not found' , (string) $client->getLastServiceErrorBody() ) ;
+    }
+
+    // =========================================================================
+    // listUserKeys()
+    // =========================================================================
+
+    public function testListUserKeysSearchesTheKeysOfTheUser() :void
+    {
+        $calls  = [] ;
+        $keys   = [ (object) [ 'id' => 'key-1' ] , (object) [ 'id' => 'key-2' ] ] ;
+        $client = $this->createCapturingClient( $calls , fn() => $this->ok( (object) [ 'result' => $keys ] ) ) ;
+
+        $this->assertSame( $keys , $client->listUserKeys( 'machine-user-77' ) ) ;
+
+        $this->assertCount( 1 , $calls ) ;
+        $this->assertSame( 'POST' , $calls[ 0 ][ 'method' ] ) ;
+        $this->assertSame( '/management/v1/users/machine-user-77/keys/_search' , $calls[ 0 ][ 'path' ] ) ;
+        $this->assertSame( [ 'query' => [ 'offset' => '0' , 'limit' => ZitadelClient::LIST_PAGE_LIMIT ] ] , $calls[ 0 ][ 'body' ] ) ;
+    }
+
+    public function testListUserKeysReadsEveryPage() :void
+    {
+        $calls = [] ;
+        $keys  = array_map( static fn( int $index ) :object => (object) [ 'id' => 'key-' . $index ] , range( 1 , ZitadelClient::LIST_PAGE_LIMIT + 1 ) ) ;
+
+        $client = $this->createCapturingClient
+        (
+            $calls ,
+            fn( string $method , string $path , array $body ) => $this->ok( (object)
+            [
+                'result' => array_slice( $keys , (int) $body[ 'query' ][ 'offset' ] , $body[ 'query' ][ 'limit' ] )
+            ])
+        ) ;
+
+        $this->assertSame( $keys , $client->listUserKeys( 'machine-user-77' ) ) ;
+        $this->assertCount( 2 , $calls ) ;
+    }
+
+    public function testListUserKeysOfAnAccountWithoutKeysIsEmpty() :void
+    {
+        $calls  = [] ;
+        $client = $this->createCapturingClient( $calls , fn() => $this->ok( (object) [ 'details' => (object) [] ] ) ) ;
+
+        $this->assertSame( [] , $client->listUserKeys( 'machine-user-77' ) ) ;
+    }
+
+    public function testListUserKeysThrowsWhenZitadelRefuses() :void
+    {
+        $calls  = [] ;
+        $client = $this->createCapturingClient( $calls , fn() => $this->ko( 403 , '{"message":"no permission"}' , 'http_error' ) ) ;
+
+        $this->expectException( ZitadelRequestException::class ) ;
+        $this->expectExceptionMessage( '/management/v1/users/machine-user-77/keys/_search : http_error (403)' ) ;
+
+        $client->listUserKeys( 'machine-user-77' ) ;
     }
 
     // =========================================================================

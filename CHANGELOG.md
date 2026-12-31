@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `ZitadelClient::listUserKeys( $userId )` (2026-12-31), the keys of a service account, every page read. A key that Zitadel
+  accepts and that the application no longer knows can now be found, then deleted with `deleteUserKey()`. A refused request
+  throws a `ZitadelRequestException`, it is never read as an account without keys. Endpoint : `ZitadelEndpoint::USER_KEYS_SEARCH`.
 - `ZitadelErrorId::USER_NOT_LOCKABLE` and `ZitadelErrorId::USER_NOT_LOCKED` (2026-12-30), what Zitadel answers when a user
   is locked twice, or unlocked without being locked. Both are a `400`, never a `409` : the identifier alone tells them from
   a request that is wrong.

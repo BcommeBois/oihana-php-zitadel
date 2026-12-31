@@ -12,6 +12,7 @@ use oihana\zitadel\enums\ZitadelError;
  * cannot replace by an empty value.
  *
  * The list methods of the client throw it — {@see \oihana\zitadel\traits\client\ZitadelClientUserTrait::listUsers()},
+ * {@see \oihana\zitadel\traits\client\ZitadelClientServiceTrait::listUserKeys()},
  * {@see \oihana\zitadel\traits\client\ZitadelClientRoleTrait::listRoles()} and
  * {@see \oihana\zitadel\traits\client\ZitadelClientApplicationTrait::searchApplications()} — so a refused
  * listing is never read as an empty one : a cleanup that compares the

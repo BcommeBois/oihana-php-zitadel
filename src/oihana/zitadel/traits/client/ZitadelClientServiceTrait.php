@@ -7,6 +7,7 @@ use oihana\enums\http\HttpMethod;
 use oihana\zitadel\enums\ZitadelEndpoint;
 use oihana\zitadel\enums\ZitadelEndpointPlaceholder;
 use oihana\zitadel\enums\ZitadelOutput;
+use oihana\zitadel\exceptions\ZitadelRequestException;
 use oihana\zitadel\schema\constants\Zitadel;
 
 /**
@@ -20,8 +21,8 @@ use oihana\zitadel\schema\constants\Zitadel;
  * active key and exchanges it for an access token whose `sub`
  * claim is the Machine User's `userId`.
  *
- * Requires {@see ZitadelClientTrait} (provides request(),
- * resolveEndpoint(), $projectId).
+ * Requires {@see ZitadelClientTrait} (provides requestAllPages(),
+ * requestRaw(), resolveEndpoint(), $projectId).
  *
  * @package oihana\zitadel\traits\client
  * @author  Marc Alcaraz
@@ -387,6 +388,41 @@ trait ZitadelClientServiceTrait
         }
 
         return (object) [ Zitadel::USER_GRANT_ID => (string) $result->userGrantId ] ;
+    }
+
+    /**
+     * Lists the Application Keys of a Service Account.
+     *
+     * Every key of the list still signs valid assertions until it expires
+     * or is deleted, whether or not the caller knows it : compare the list
+     * with your own records to find a key nobody tracks any more.
+     *
+     * The keys are read page after page, {@see ZitadelClientTrait::LIST_PAGE_LIMIT}
+     * at a time, until a short page. A page Zitadel refuses throws : it is
+     * never read as an account without keys.
+     *
+     * @param string $userId The Machine User's `userId`.
+     *
+     * @return array<int, object> Every key, as `{ id, details, type, expirationDate }`.
+     *                            The private key is never part of it.
+     *
+     * @throws ZitadelRequestException When Zitadel refuses one of the pages.
+     *
+     * @example
+     * ```php
+     * foreach( $client->listUserKeys( $userId ) as $key )
+     * {
+     *     echo $key->id , PHP_EOL ;
+     * }
+     * ```
+     */
+    public function listUserKeys( string $userId ) :array
+    {
+        return $this->requestAllPages
+        (
+            HttpMethod::POST ,
+            $this->resolveEndpoint( ZitadelEndpoint::USER_KEYS_SEARCH , [ ZitadelEndpointPlaceholder::USER_ID => $userId ] )
+        ) ;
     }
 
     /**

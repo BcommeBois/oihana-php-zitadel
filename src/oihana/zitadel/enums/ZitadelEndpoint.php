@@ -201,11 +201,18 @@ class ZitadelEndpoint
     /**
      * V1 endpoint to manage Application Keys on a Zitadel user
      * (Machine User in our case). Multiple keys can co-exist on
-     * the same user for zero-downtime rotation. Listing / creating
-     * a key — `POST { type: KEY_TYPE_JSON, expirationDate }` returns
+     * the same user for zero-downtime rotation. Creating a key —
+     * `POST { type: KEY_TYPE_JSON, expirationDate }` — returns
      * the freshly minted keyfile (RSA private key) ONCE.
      */
     public const string USER_KEYS = '/management/v1/users/{userId}/keys' ;
+
+    /**
+     * V1 endpoint to list the Application Keys of a Zitadel user. The
+     * answer tells their id, their type and their dates, never the
+     * private key.
+     */
+    public const string USER_KEYS_SEARCH = '/management/v1/users/{userId}/keys/_search' ;
 
     /**
      * V1 endpoint to read or delete a single Application Key by id.
